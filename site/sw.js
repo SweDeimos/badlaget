@@ -1,6 +1,6 @@
 // Cachar app-skalet (HTML/CSS/JS/ikoner) för snabb/offline-start.
 // data.json hämtas alltid färskt från nätet, aldrig ur cache.
-const CACHE_NAME = "badapp-shell-v2";
+const CACHE_NAME = "badapp-shell-v4";
 const SHELL_FILES = [
   "./index.html",
   "./style.css",
@@ -26,8 +26,8 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = event.request.url;
-  // Data ska alltid vara färsk, aldrig ur cache.
-  if (url.includes("data.json") || url.includes("open-meteo.com") || url.includes("oceanaria.es")) return;
+  // Data och API ska alltid vara färska, aldrig ur cache. cache.put kastar på POST.
+  if (event.request.method !== "GET" || url.includes("data.json") || url.includes("/api/")) return;
 
   event.respondWith(
     fetch(event.request)

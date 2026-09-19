@@ -55,20 +55,54 @@ async function loadData({ silent } = {}) {
   }
 }
 
-function weatherEmoji(code) {
-  if (code === 0) return "☀️";
-  if ([1, 2].includes(code)) return "🌤️";
-  if (code === 3) return "☁️";
-  if ([45, 48].includes(code)) return "🌫️";
-  if ([51, 53, 55, 56, 57].includes(code)) return "🌦️";
-  if ([61, 63, 65, 80, 81, 82].includes(code)) return "🌧️";
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return "🌨️";
-  if ([95, 96, 99].includes(code)) return "⛈️";
-  return "🌡️";
+const ICON_ATTRS = 'viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const SUN = '<circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2.5 12h2M19.5 12h2M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"></path>';
+const CLOUD = '<path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.6A3.3 3.3 0 0 0 7 18z"></path>';
+const CLOUD_HI = '<path d="M7 16h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.6A3.3 3.3 0 0 0 7 16z"></path>';
+const WEATHER_PATHS = {
+  sun: SUN,
+  partly: '<path d="M8 2.5V4M2.5 8H4M4.1 4.1l1.1 1.1M12 4.1l-1.1 1.1"></path><path d="M5.5 11.5A3.5 3.5 0 0 1 11 8"></path><path d="M9 20h8.5a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.5 1.5A2.8 2.8 0 0 0 9 20z"></path>',
+  cloud: CLOUD,
+  fog: CLOUD_HI + '<path d="M5 20h14M7 23h10"></path>',
+  drizzle: CLOUD_HI + '<path d="M9 20v1M13 20v1M17 20v1"></path>',
+  rain: CLOUD_HI + '<path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"></path>',
+  snow: CLOUD_HI + '<path d="M8 20h.01M12 20h.01M16 20h.01M10 22h.01M14 22h.01"></path>',
+  storm: CLOUD_HI + '<path d="M13 15l-2 4h3l-2 4"></path>',
+};
+function weatherKind(code) {
+  if (code === 0) return "sun";
+  if ([1, 2].includes(code)) return "partly";
+  if (code === 3) return "cloud";
+  if ([45, 48].includes(code)) return "fog";
+  if ([51, 53, 55, 56, 57].includes(code)) return "drizzle";
+  if ([61, 63, 65, 80, 81, 82].includes(code)) return "rain";
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return "snow";
+  if ([95, 96, 99].includes(code)) return "storm";
+  return "cloud";
+}
+function weatherIcon(code) {
+  return `<svg ${ICON_ATTRS} class="weather-icon">${WEATHER_PATHS[weatherKind(code)]}</svg>`;
 }
 
 function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+}
+
+function joinParts(...parts) { return parts.filter(Boolean).join(" · "); }
+
+// Vart är vågorna på väg de närmaste ~8 timmarna?
+function waveTrend(entry) {
+  const now = entry.wave_height_m;
+  const times = entry.hourly?.time ?? [];
+  const waves = entry.hourly?.wave_height ?? [];
+  if (now == null || !entry.current_time || waves.length === 0) return "";
+  let i = times.findIndex((t) => t >= entry.current_time.slice(0, 13));
+  if (i === -1) return "";
+  const later = waves.slice(i + 1, i + 9).filter((w) => w != null);
+  if (later.length === 0) return "";
+  const end = later[later.length - 1];
+  if (Math.abs(end - now) < 0.15) return "stabilt de närmaste timmarna";
+  return `${end < now ? "sjunker" : "ökar"} till ${end.toFixed(1)} m de närmaste timmarna`;
 }
 
 function beachTitle(entry) {
@@ -82,29 +116,20 @@ function renderBeach(id) {
   if (!entry) return;
 
   // --- Flaggan ---
-  const cloth = document.getElementById("flagCloth");
-  cloth.classList.remove("flag-yellow", "flag-red");
-  if (entry.flag.level === "yellow") cloth.classList.add("flag-yellow");
-  if (entry.flag.level === "red") cloth.classList.add("flag-red");
+  document.getElementById("flagCard").dataset.level = entry.flag.level;
   document.getElementById("flagLabel").textContent =
-    entry.flag.level === "green" ? "Grön" : entry.flag.level === "yellow" ? "Gul" : "Röd";
-
-  const windForWave = entry.wind_kmh ?? 10;
-  const waveIntensity = Math.min(Math.max(windForWave / 20, 0.6), 2.8);
-  const waveDuration = Math.min(Math.max(4.2 - windForWave / 15, 1.1), 4.2);
-  cloth.style.setProperty("--wave-intensity", waveIntensity.toFixed(2));
-  cloth.style.setProperty("--wave-duration", `${waveDuration.toFixed(2)}s`);
+    { green: "Grön flagg", yellow: "Gul flagg", red: "Röd flagg" }[entry.flag.level] ?? "Okänt";
 
   const sourceBadge = document.getElementById("flagSourceBadge");
-  sourceBadge.textContent = entry.flag.source === "lifeguard" ? "Rapporterad av livräddare" : "Uppskattad";
+  sourceBadge.textContent = entry.flag.source === "lifeguard" ? "Livräddare" : "Uppskattad";
 
   document.getElementById("heroBeachName").textContent = beachTitle(entry);
   document.getElementById("heroSub").textContent = entry.flag.text;
 
   document.getElementById("flagDisclaimer").textContent =
     entry.flag.source === "lifeguard"
-      ? "🧭 Rapporterad av livräddare på plats — mest tillförlitliga källan som finns."
-      : "🧭 Ingen livräddarrapport just nu (utanför säsong eller inte inrapporterat) — uppskattad från våghöjd & vind istället. Se alltid flaggan på plats innan du badar.";
+      ? "Rapporterad av livräddare på plats — mest tillförlitliga källan som finns."
+      : "Ingen livräddarrapport just nu (utanför säsong eller inte inrapporterat) — uppskattad från våghöjd & vind istället. Se alltid flaggan på plats innan du badar.";
 
   const links = document.getElementById("flagLinks");
   links.innerHTML = entry.oceanaria_url
@@ -115,7 +140,7 @@ function renderBeach(id) {
   const chipRow = document.getElementById("reportChips");
   chipRow.innerHTML = "";
   if (entry.lifeguard_notes) {
-    const labels = { jellyfish: "🪼 Maneter", algae: "🌿 Alger", foam: "🫧 Skum" };
+    const labels = { jellyfish: "Maneter", algae: "Alger", foam: "Skum" };
     Object.entries(entry.lifeguard_notes).forEach(([key, val]) => {
       if (val) {
         const chip = document.createElement("span");
@@ -128,54 +153,51 @@ function renderBeach(id) {
 
   // --- Bästa badtiden idag ---
   const bestWindowEl = document.getElementById("bestWindow");
+  bestWindowEl.hidden = !entry.best_window_today;
   if (entry.best_window_today) {
-    bestWindowEl.textContent = `☀️ Bästa badtiden idag: runt ${entry.best_window_today.hour}`;
-    bestWindowEl.style.display = "block";
-  } else {
-    bestWindowEl.style.display = "none";
+    bestWindowEl.innerHTML = `Bästa badtiden idag: <b>${entry.best_window_today.hour}</b>`;
   }
 
   // --- Regn-banner ---
   document.getElementById("rainBanner").hidden = !entry.rain_next_hour;
 
   // --- Värdekorten ---
-  document.getElementById("statWave").textContent = entry.wave_height_m != null ? `${entry.wave_height_m.toFixed(1)} m` : "–";
-  document.getElementById("statWaterTemp").textContent = entry.water_temp_c != null ? `${entry.water_temp_c.toFixed(1)}°` : "–";
-  document.getElementById("statAirTemp").textContent = entry.air_temp_c != null ? `${Math.round(entry.air_temp_c)}°` : "–";
-  document.getElementById("statAirFeels").textContent = entry.feels_like_c != null ? `Känns som ${Math.round(entry.feels_like_c)}°` : "";
-  document.getElementById("statAirMax").textContent = entry.max_temp_today_c != null ? `Max idag ${Math.round(entry.max_temp_today_c)}°` : "";
-  document.getElementById("statWind").textContent = entry.wind_kmh != null ? `${Math.round(entry.wind_kmh)} km/h` : "–";
-  document.getElementById("statUv").textContent = entry.uv_index_today != null ? entry.uv_index_today.toFixed(0) : "–";
-  document.getElementById("statSun").textContent =
-    entry.sunrise && entry.sunset ? `${formatTime(entry.sunrise)}–${formatTime(entry.sunset)}` : "–";
+  document.getElementById("statWave").innerHTML = entry.wave_height_m != null ? `${entry.wave_height_m.toFixed(1)}<small>m</small>` : "–";
+  document.getElementById("statWaveSub").textContent = waveTrend(entry);
+  document.getElementById("statWaterTemp").innerHTML = entry.water_temp_c != null ? `${entry.water_temp_c.toFixed(1)}<small>°</small>` : "–";
+  document.getElementById("statAirFeels").textContent = joinParts(
+    entry.air_temp_c != null && `Luft ${Math.round(entry.air_temp_c)}°`,
+    entry.feels_like_c != null && `känns ${Math.round(entry.feels_like_c)}°`,
+  );
+  document.getElementById("statWind").innerHTML = entry.wind_kmh != null ? `${Math.round(entry.wind_kmh)} <small>km/h</small>` : "–";
+  const uv = entry.uv_index_today;
+  const uvEl = document.getElementById("statUv");
+  uvEl.textContent = uv != null ? uv.toFixed(0) : "–";
+  uvEl.className = "stat-small-value" + (uv >= 8 ? " uv-vhigh" : uv >= 6 ? " uv-high" : "");
+  document.getElementById("statSunrise").textContent = entry.sunrise ? formatTime(entry.sunrise) : "–";
+  document.getElementById("statSunset").textContent = entry.sunset ? formatTime(entry.sunset) : "–";
 
   const swell = entry.swell || {};
-  document.getElementById("statSwell").textContent =
-    swell.swell_height_m != null ? `${swell.swell_height_m.toFixed(1)} m` : "–";
+  document.getElementById("statSwell").innerHTML =
+    swell.swell_height_m != null ? `${swell.swell_height_m.toFixed(1)} <small>m</small>` : "–";
   const compass = document.getElementById("swellCompass");
   if (swell.swell_direction_deg != null) {
     compass.style.setProperty("--deg", `${swell.swell_direction_deg}deg`);
   }
 
-  document.getElementById("statJellyfish").textContent =
-    entry.jellyfish_probability_pct != null ? `${entry.jellyfish_probability_pct.toFixed(0)}%` : "–";
+  document.getElementById("statJellyfish").innerHTML =
+    entry.jellyfish_probability_pct != null ? `${entry.jellyfish_probability_pct.toFixed(0)} <small>%</small>` : "–";
 
   // --- Hem-not ---
   const note = document.getElementById("hefnerNote");
-  if (entry.is_home) {
-    note.textContent = HOME_NOTES[id] ?? "";
-    note.style.display = "block";
-  } else {
-    note.style.display = "none";
-  }
+  note.hidden = !entry.is_home;
+  note.textContent = entry.is_home ? HOME_NOTES[id] ?? "" : "";
 
   renderHourly(entry, "hourlyRow");
   renderForecast(entry, "forecastRow");
 
   document.getElementById("lastUpdated").textContent =
-    `Uppdaterad ${new Date(latestData.generated_at).toLocaleString("sv-SE", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}`;
-
-  animateAllStatValues();
+    `Uppdaterad ${new Date(latestData.generated_at).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 function renderForecast(entry, rowId) {
@@ -196,9 +218,9 @@ function renderForecast(entry, rowId) {
     el.className = "forecast-day";
     el.innerHTML = `
       <div class="day-name">${dayName}</div>
-      <div class="stat-icon">${weatherEmoji(code)}</div>
+      ${weatherIcon(code)}
       <div class="day-temp">${tMax != null ? Math.round(tMax) : "–"}°/${tMin != null ? Math.round(tMin) : "–"}°</div>
-      ${wave != null ? `<div class="day-wave">🌊 ${wave.toFixed(1)} m</div>` : ""}
+      ${wave != null ? `<div class="day-wave">${wave.toFixed(1)} m</div>` : ""}
     `;
     row.appendChild(el);
   }
@@ -213,6 +235,7 @@ function renderHourly(entry, rowId) {
   const times = hourly.time ?? [];
   const temps = hourly.temperature_2m ?? [];
   const codes = hourly.weather_code ?? [];
+  const waves = hourly.wave_height ?? [];
   const nowIso = entry.current_time;
 
   if (!nowIso || times.length === 0) {
@@ -234,14 +257,16 @@ function renderHourly(entry, rowId) {
     const i = startIdx + idx;
     const temp = temps[i];
     const code = codes[i];
+    const wave = waves[i];
     const hourLabel = idx === 0 ? "Nu" : t.slice(11, 13);
 
     const el = document.createElement("div");
-    el.className = "hour-card";
+    el.className = "hour-card" + (idx === 0 ? " now" : "");
     el.innerHTML = `
       <span class="hour-label">${hourLabel}</span>
-      <span class="hour-icon">${weatherEmoji(code)}</span>
+      ${weatherIcon(code)}
       <span class="hour-temp">${temp != null ? Math.round(temp) + "°" : "–"}</span>
+      ${wave != null ? `<span class="hour-wave">${wave.toFixed(1)} m</span>` : ""}
     `;
     row.appendChild(el);
   });
@@ -252,13 +277,14 @@ function renderHome() {
   if (!latestData) return;
   const h = latestData.home_weather;
   document.getElementById("homeTemp").textContent = h.air_temp_c != null ? `${Math.round(h.air_temp_c)}°` : "–";
-  document.getElementById("homeFeels").textContent = h.feels_like_c != null ? `Känns som ${Math.round(h.feels_like_c)}°` : "";
-  document.getElementById("homeMax").textContent = h.max_temp_today_c != null ? `Max idag ${Math.round(h.max_temp_today_c)}°` : "";
-  document.getElementById("homeWind").textContent = h.wind_kmh != null ? `${Math.round(h.wind_kmh)} km/h` : "–";
-  document.getElementById("homeCond").textContent = weatherEmoji(h.weather_code);
+  document.getElementById("homeFeels").textContent = joinParts(
+    h.feels_like_c != null && `Känns ${Math.round(h.feels_like_c)}°`,
+    h.max_temp_today_c != null && `max ${Math.round(h.max_temp_today_c)}°`,
+  );
+  document.getElementById("homeWind").innerHTML = h.wind_kmh != null ? `${Math.round(h.wind_kmh)} <small>km/h</small>` : "–";
+  document.getElementById("homeCond").innerHTML = weatherIcon(h.weather_code);
   renderHourly({ hourly: h.hourly, current_time: h.current_time }, "homeHourlyRow");
   renderForecast({ daily: h.daily }, "homeForecastRow");
-  animateAllStatValues();
 }
 
 // --- 4. Jämför-läge ---------------------------------------------------------
@@ -266,21 +292,28 @@ function renderCompareGrid() {
   const grid = document.getElementById("compareGrid");
   if (!grid || !latestData) return;
   grid.innerHTML = "";
-  PICKER_ITEMS.forEach((item) => {
-    const entry = latestData.beaches[item.id];
-    if (!entry) return;
+  const rank = { green: 0, yellow: 1, red: 2 };
+  const rows = PICKER_ITEMS
+    .map((item) => ({ item, entry: latestData.beaches[item.id] }))
+    .filter((r) => r.entry)
+    .sort((a, b) => (rank[a.entry.flag.level] - rank[b.entry.flag.level]) || ((a.entry.wave_height_m ?? 9) - (b.entry.wave_height_m ?? 9)));
+  rows.forEach(({ item, entry }) => {
+    const place = entry.town || (entry.member_names?.length > 1 ? `medel av ${entry.member_names.length} stränder` : entry.member_names?.[0]);
+    const meta = joinParts(place, entry.flag.source === "lifeguard" && "livräddare");
+    const jelly = entry.jellyfish_probability_pct;
     const card = document.createElement("button");
-    card.className = "compare-card glass";
+    card.className = "compare-card";
     card.innerHTML = `
-      <span class="compare-flag-dot ${entry.flag.level}"></span>
-      <span>
-        <span class="compare-card-name">${item.name}</span><br>
-        <span class="compare-card-meta">${entry.flag.source === "lifeguard" ? "Livräddare" : "Uppskattat"}</span>
+      <span class="who">
+        <span class="compare-band ${entry.flag.level}"></span>
+        <span style="min-width:0">
+          <span class="compare-card-name">${item.name}</span><br>
+          <span class="compare-card-meta">${meta}</span>
+        </span>
       </span>
-      <span class="compare-card-stats">
-        ${entry.wave_height_m != null ? entry.wave_height_m.toFixed(1) + " m" : "–"}<br>
-        ${entry.water_temp_c != null ? entry.water_temp_c.toFixed(1) + "°" : "–"}
-      </span>
+      <span class="num">${entry.wave_height_m != null ? entry.wave_height_m.toFixed(1) : "–"}</span>
+      <span class="num">${entry.water_temp_c != null ? entry.water_temp_c.toFixed(1) + "°" : "–"}</span>
+      <span class="num${jelly >= 15 ? " warn" : ""}">${jelly != null ? jelly.toFixed(0) + "%" : "–"}</span>
     `;
     card.addEventListener("click", () => {
       selectBeach(item.id);
@@ -290,55 +323,20 @@ function renderCompareGrid() {
   });
 }
 
-function showCompareView() {
-  renderCompareGrid();
-  document.getElementById("compareView").hidden = false;
-  document.body.classList.add("picking-location");
+const OVERLAYS = { locationPicker: "changeLocationBtn", compareView: "compareBtn" };
+function showOverlay(id) {
+  Object.entries(OVERLAYS).forEach(([overlayId, btnId]) => {
+    const on = overlayId === id;
+    document.getElementById(overlayId).hidden = !on;
+    document.getElementById(btnId).setAttribute("aria-pressed", String(on));
+  });
+  document.body.classList.toggle("picking-location", Boolean(id));
 }
-function hideCompareView() {
-  document.getElementById("compareView").hidden = true;
-  document.body.classList.remove("picking-location");
+function toggleOverlay(id) {
+  showOverlay(document.getElementById(id).hidden ? id : null);
 }
-
-// --- 5. Animationer / interaktioner (oförändrat i grunden) -----------------
-function initScrollReveal() {
-  const targets = document.querySelectorAll(".stat-grid, .hourly, .forecast, .stores, .transport, .home-card, .push-card");
-  targets.forEach((el) => el.classList.add("reveal"));
-  if (!("IntersectionObserver" in window)) {
-    targets.forEach((el) => el.classList.add("in-view"));
-    return;
-  }
-  const observer = new IntersectionObserver(
-    (entries) => entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add("in-view");
-        observer.unobserve(entry.target);
-      }
-    }),
-    { threshold: 0.15 }
-  );
-  targets.forEach((el) => observer.observe(el));
-}
-
-function initHeroParallax() {
-  const bg = document.getElementById("heroPhotoBg");
-  const hero = document.getElementById("flagHero");
-  if (!bg || !hero) return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const strength = window.matchMedia("(max-width: 560px)").matches ? 0.15 : 0.35;
-  let ticking = false;
-  const onScroll = () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      const rect = hero.getBoundingClientRect();
-      bg.style.transform = `translateY(${(rect.top * strength).toFixed(1)}px)`;
-      ticking = false;
-    });
-  };
-  onScroll();
-  window.addEventListener("scroll", onScroll, { passive: true });
-}
+function showCompareView() { renderCompareGrid(); showOverlay("compareView"); }
+function hideCompareView() { showOverlay(null); }
 
 function initHeroTextToggle() {
   const toggle = document.getElementById("heroTextToggle");
@@ -351,62 +349,24 @@ function initHeroTextToggle() {
   });
 }
 
-function initCardTilt() {
-  if (window.matchMedia && window.matchMedia("(hover: none)").matches) return;
-  document.querySelectorAll(".stat-card").forEach((card) => {
-    card.addEventListener("mousemove", (e) => {
-      const rect = card.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width - 0.5;
-      const py = (e.clientY - rect.top) / rect.height - 0.5;
-      card.style.transform = `perspective(500px) rotateX(${(-py * 8).toFixed(2)}deg) rotateY(${(px * 8).toFixed(2)}deg) translateY(-3px)`;
-    });
-    card.addEventListener("mouseleave", () => { card.style.transform = ""; });
-  });
-}
-
-function animateCountUp(el) {
-  if (!el || el.dataset.counting === "1") return;
-  const text = el.textContent.trim();
-  const match = text.match(/-?\d+(\.\d+)?/);
-  if (!match) return;
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const target = parseFloat(match[0]);
-  const decimals = match[0].includes(".") ? match[0].split(".")[1].length : 0;
-  const prefix = text.slice(0, match.index);
-  const suffix = text.slice(match.index + match[0].length);
-
-  el.dataset.counting = "1";
-  const duration = 700;
-  const start = performance.now();
-  function frame(now) {
-    const t = Math.min((now - start) / duration, 1);
-    const eased = 1 - Math.pow(1 - t, 3);
-    el.textContent = `${prefix}${(target * eased).toFixed(decimals)}${suffix}`;
-    if (t < 1) requestAnimationFrame(frame);
-    else { el.textContent = text; el.dataset.counting = "0"; }
-  }
-  requestAnimationFrame(frame);
-}
-function animateAllStatValues() {
-  document.querySelectorAll(".stat-value, .home-stat .stat-value").forEach(animateCountUp);
-}
-
 // --- 6. Tema (ljus/mörk/auto) -----------------------------------------------
 function initTheme() {
-  const saved = localStorage.getItem("badapp:theme");
-  if (saved) document.documentElement.dataset.theme = saved;
-  document.getElementById("themeBtn").addEventListener("click", () => {
-    const current = document.documentElement.dataset.theme;
-    const cycle = { undefined: "dark", dark: "light", light: null };
-    const next = cycle[current];
-    if (next) {
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem("badapp:theme", next);
+  const btn = document.getElementById("themeBtn");
+  const labels = { undefined: "Tema: automatiskt", dark: "Tema: mörkt", light: "Tema: ljust" };
+  const apply = (theme) => {
+    if (theme) {
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem("badapp:theme", theme);
     } else {
       delete document.documentElement.dataset.theme;
       localStorage.removeItem("badapp:theme");
     }
+    btn.title = labels[theme]; btn.setAttribute("aria-label", labels[theme]);
+  };
+  apply(localStorage.getItem("badapp:theme") || undefined);
+  btn.addEventListener("click", () => {
+    const cycle = { undefined: "dark", dark: "light", light: undefined };
+    apply(cycle[document.documentElement.dataset.theme]);
   });
 }
 
@@ -418,12 +378,15 @@ function initShare() {
     const shareData = { title: "Badläget", text: `${beachName}: ${status}`, url: location.href };
     if (navigator.share) {
       try { await navigator.share(shareData); } catch { /* avbrutet av användaren */ }
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(`${shareData.text} — ${shareData.url}`);
-      const btn = document.getElementById("shareBtn");
-      const original = btn.textContent;
-      btn.textContent = "Kopierat!";
-      setTimeout(() => { btn.textContent = original; }, 1800);
+    } else {
+      const label = document.getElementById("shareLabel");
+      try {
+        await navigator.clipboard.writeText(`${shareData.text} — ${shareData.url}`);
+        label.textContent = "Kopierat!";
+      } catch {
+        label.textContent = "Kunde inte dela";
+      }
+      setTimeout(() => { label.textContent = "Dela"; }, 1800);
     }
   });
 }
@@ -438,16 +401,16 @@ function urlBase64ToUint8Array(base64String) {
 
 async function initPush() {
   const btn = document.getElementById("pushBtn");
+  if (!window.isSecureContext) {
+    btn.disabled = true;
+    btn.textContent = "Notiser kräver HTTPS";
+    return;
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     btn.disabled = true;
     btn.textContent = "Notiser stöds inte i den här webbläsaren";
     return;
   }
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    const existing = await reg.pushManager.getSubscription();
-    if (existing) btn.textContent = "Notiser aktiverade ✓";
-  } catch { /* service worker inte redo än */ }
 
   btn.addEventListener("click", async () => {
     btn.disabled = true;
@@ -478,6 +441,12 @@ async function initPush() {
       btn.disabled = false;
     }
   });
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) btn.textContent = "Notiser aktiverade ✓";
+  } catch { /* service worker inte redo än */ }
 }
 
 // --- 9. Mataffärer (oförändrat: manuellt inlagda öppettider) ----------------
@@ -518,13 +487,24 @@ function isMandatoryClosedToday(now) {
   return MANDATORY_CLOSED_DATES.some(([mm, dd]) => mm === m && dd === d);
 }
 
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const DAY_NAMES = ["sön", "mån", "tis", "ons", "tor", "fre", "lör"];
+function nextOpeningText(store, todayIdx) {
+  for (let offset = 1; offset <= 7; offset++) {
+    const idx = (todayIdx + offset) % 7;
+    const h = store.hours[DAY_KEYS[idx]];
+    if (h) return offset === 1 ? `öppnar imorgon ${h.open}` : `öppnar ${DAY_NAMES[idx]} ${h.open}`;
+  }
+  return "";
+}
+
 function renderStores(rowId, stores) {
   const row = document.getElementById(rowId);
   if (!row) return;
   row.innerHTML = "";
-  const now = new Date();
-  const dayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-  const todayKey = dayKeys[now.getDay()];
+  // Butikerna ligger i Spanien: räkna öppettider i Madrid-tid, inte besökarens.
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
+  const todayKey = DAY_KEYS[now.getDay()];
   const mandatoryClosed = isMandatoryClosedToday(now);
 
   stores.forEach((store) => {
@@ -543,9 +523,10 @@ function renderStores(rowId, stores) {
         statusClass = "open"; statusText = "Öppet nu"; hoursText = `till ${todayHours.close}`;
       } else {
         statusClass = "closed"; statusText = "Stängt nu";
-        hoursText = nowMin < openMin ? `öppnar ${todayHours.open}` : "öppnar imorgon";
+        hoursText = nowMin < openMin ? `öppnar ${todayHours.open}` : nextOpeningText(store, now.getDay());
       }
     }
+    if (statusClass === "closed" && !hoursText) hoursText = nextOpeningText(store, now.getDay());
     const el = document.createElement("a");
     el.className = "store-card";
     el.href = store.mapsUrl; el.target = "_blank"; el.rel = "noopener";
@@ -569,19 +550,16 @@ function buildLocationGrid(activeId, onSelect) {
     const btn = document.createElement("button");
     btn.className = "location-card" + (item.id === activeId ? " active" : "");
     const isHome = item.id === "hefner" || item.id === "ehrborg";
-    btn.innerHTML = `<span class="location-card-icon">${isHome ? "🏠" : "🏖️"}</span><span class="location-card-name">${item.name}</span>`;
+    const icon = isHome
+      ? '<path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1v-9"></path>'
+      : '<path d="M2 17c2 0 2.5-2 4.5-2s2.5 2 4.5 2 2.5-2 4.5-2 2.5 2 4.5 2 2-2 2-2"></path><path d="M12 3a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z"></path><path d="M12 10v5"></path>';
+    btn.innerHTML = `<span class="location-card-icon"><svg ${ICON_ATTRS} width="20" height="20">${icon}</svg></span><span class="location-card-name">${item.name}</span>`;
     btn.addEventListener("click", () => onSelect(item.id));
     grid.appendChild(btn);
   });
 }
-function showLocationPicker() {
-  document.getElementById("locationPicker").hidden = false;
-  document.body.classList.add("picking-location");
-}
-function hideLocationPicker() {
-  document.getElementById("locationPicker").hidden = true;
-  document.body.classList.remove("picking-location");
-}
+function showLocationPicker() { showOverlay("locationPicker"); }
+function hideLocationPicker() { showOverlay(null); }
 
 // --- 11. Starta appen ---------------------------------------------------------
 const HOME_SECTION_IDS = ["hefnerSection", "ehrborgSection"];
@@ -591,7 +569,7 @@ function selectBeach(beachId) {
   buildLocationGrid(beachId, (id) => { selectBeach(id); hideLocationPicker(); });
   HOME_SECTION_IDS.forEach((sectionId) => {
     const section = document.getElementById(sectionId);
-    if (section) section.style.display = sectionId === `${beachId}Section` ? "block" : "none";
+    if (section) section.hidden = sectionId !== `${beachId}Section`;
   });
   renderBeach(beachId);
 }
@@ -611,9 +589,12 @@ async function init() {
   if (!savedId) showLocationPicker();
   renderHome();
 
-  document.getElementById("changeLocationBtn").addEventListener("click", showLocationPicker);
-  document.getElementById("compareBtn").addEventListener("click", showCompareView);
+  document.getElementById("changeLocationBtn").addEventListener("click", () => toggleOverlay("locationPicker"));
+  document.getElementById("compareBtn").addEventListener("click", () => {
+    if (document.getElementById("compareView").hidden) showCompareView(); else hideCompareView();
+  });
   document.getElementById("compareCloseBtn").addEventListener("click", hideCompareView);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") showOverlay(null); });
 
   renderStores("storesRow", STORES_BY_HOME.hefner);
   renderStores("ehrborgStoresRow", STORES_BY_HOME.ehrborg);
@@ -621,9 +602,6 @@ async function init() {
   initTheme();
   initShare();
   initPush();
-  initScrollReveal();
-  initHeroParallax();
-  initCardTilt();
   initHeroTextToggle();
 
   document.getElementById("refreshBtn").addEventListener("click", async () => {
