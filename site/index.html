@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Badläget — Costa del Sol</title>
+<meta name="description" content="Riktig flagga, våghöjd, temperatur och manetrisk för stränderna i Torremolinos/Benalmádena/Fuengirola, plus vädret hemma i Västerås.">
+<meta name="theme-color" content="#0B1220" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EAF2F6" media="(prefers-color-scheme: light)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<link rel="icon" href="favicon-32.png?v=3" sizes="32x32" type="image/png">
+<link rel="icon" href="favicon-16.png?v=3" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="bg-orbs" aria-hidden="true">
+  <span class="orb orb-a"></span>
+  <span class="orb orb-b"></span>
+  <span class="orb orb-c"></span>
+</div>
+
+<header class="topbar glass">
+  <div class="topbar-inner">
+    <span class="brand">
+      <span class="brand-dot"></span>
+      Badläget
+    </span>
+    <span class="topbar-right">
+      <span id="lastUpdated" class="last-updated">Hämtar data …</span>
+      <button id="compareBtn" class="icon-btn" aria-label="Jämför stränder" title="Jämför stränder">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="18" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="10" rx="1.5"></rect>
+        </svg>
+      </button>
+      <button id="changeLocationBtn" class="icon-btn" aria-label="Byt plats" title="Byt plats">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 11.5 12 4l9 7.5"></path>
+          <path d="M5.5 10v9a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1v-9"></path>
+        </svg>
+      </button>
+      <button id="themeBtn" class="icon-btn" aria-label="Byt tema" title="Byt tema">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4.5"></circle>
+          <path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"></path>
+        </svg>
+      </button>
+      <button id="refreshBtn" class="icon-btn refresh-btn" aria-label="Uppdatera">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-3-6.7"></path>
+          <polyline points="21 3 21 9 15 9"></polyline>
+        </svg>
+      </button>
+    </span>
+  </div>
+</header>
+
+<!-- VÄLJARVY -->
+<section class="location-picker" id="locationPicker" aria-label="Välj plats" hidden>
+  <div class="location-picker-inner">
+    <h1>Vilken plats vill du följa?</h1>
+    <p class="location-picker-sub">Du kan byta när som helst med husikonen i menyn.</p>
+    <div class="location-grid" id="locationGrid"></div>
+
+    <details class="install-tip glass">
+      <summary>Lägg till som app på hemskärmen</summary>
+      <div class="install-tip-body">
+        <div class="install-tip-group">
+          <p class="install-tip-heading">iPhone (Safari)</p>
+          <ol>
+            <li>Öppna sidan i <b>Safari</b></li>
+            <li>Tryck på dela-ikonen längst ner</li>
+            <li>Välj <b>"Lägg till på hemskärmen"</b></li>
+          </ol>
+        </div>
+        <div class="install-tip-group">
+          <p class="install-tip-heading">Android (Chrome)</p>
+          <ol>
+            <li>Öppna sidan i <b>Chrome</b></li>
+            <li>Tryck på menyn uppe till höger (tre prickar)</li>
+            <li>Välj <b>"Lägg till på startskärmen"</b></li>
+          </ol>
+        </div>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- JÄMFÖR-LÄGE -->
+<section class="compare-view" id="compareView" hidden aria-label="Jämför stränder">
+  <div class="compare-inner">
+    <div class="compare-header">
+      <h1>Jämför stränder</h1>
+      <button id="compareCloseBtn" class="icon-btn" aria-label="Stäng">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+    </div>
+    <div class="compare-grid" id="compareGrid"></div>
+  </div>
+</section>
+
+<!-- HERO -->
+<section class="hero-photo" id="flagHero">
+  <div class="hero-photo-bg" id="heroPhotoBg"></div>
+  <div class="hero-photo-scrim"></div>
+  <div class="hero-photo-inner">
+
+    <div class="rain-banner glass" id="rainBanner" hidden>
+      🌧️ Regn väntas inom en timme
+    </div>
+
+    <div class="flag-pole">
+      <div class="flag-cloth" id="flagCloth">
+        <span class="flag-label" id="flagLabel">Laddar …</span>
+      </div>
+      <span class="flag-source-badge" id="flagSourceBadge"></span>
+    </div>
+
+    <div class="hero-text glass" id="heroText">
+      <button class="hero-text-toggle" id="heroTextToggle" aria-expanded="false" aria-controls="heroTextDetails">
+        <span class="hero-text-headline">
+          <h1 id="heroBeachName">—</h1>
+          <p class="hero-sub" id="heroSub">Hämtar data …</p>
+        </span>
+        <svg class="hero-text-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="hero-text-details" id="heroTextDetails">
+        <div class="hero-text-details-inner">
+          <div class="chip-row" id="reportChips"></div>
+          <div class="best-window" id="bestWindow"></div>
+          <p class="flag-disclaimer" id="flagDisclaimer"></p>
+          <div class="flag-links" id="flagLinks"></div>
+          <p class="hefner-note" id="hefnerNote" style="display:none"></p>
+          <button class="share-btn" id="shareBtn">Dela badläget ↗</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main>
+
+  <!-- VÄRDEN -->
+  <section class="stat-grid" id="statGrid" aria-label="Aktuella värden">
+    <div class="stat-card glass" data-stat="wave">
+      <span class="stat-icon">🌊</span>
+      <span class="stat-value" id="statWave">–</span>
+      <span class="stat-label">Våghöjd</span>
+    </div>
+    <div class="stat-card glass" data-stat="water">
+      <span class="stat-icon">💧</span>
+      <span class="stat-value" id="statWaterTemp">–</span>
+      <span class="stat-label">Vattentemp</span>
+    </div>
+    <div class="stat-card glass" data-stat="air">
+      <span class="stat-icon">☀️</span>
+      <span class="stat-value" id="statAirTemp">–</span>
+      <span class="stat-label">Lufttemp</span>
+      <span class="stat-feels" id="statAirFeels"></span>
+      <span class="stat-feels" id="statAirMax"></span>
+    </div>
+    <div class="stat-card glass" data-stat="wind">
+      <span class="stat-icon">💨</span>
+      <span class="stat-value" id="statWind">–</span>
+      <span class="stat-label">Vind</span>
+    </div>
+    <div class="stat-card glass" data-stat="uv">
+      <span class="stat-icon">🕶️</span>
+      <span class="stat-value" id="statUv">–</span>
+      <span class="stat-label">UV-index</span>
+    </div>
+    <div class="stat-card glass" data-stat="sun">
+      <span class="stat-icon">🌅</span>
+      <span class="stat-value" id="statSun">–</span>
+      <span class="stat-label">Sol upp/ner</span>
+    </div>
+    <div class="stat-card glass" data-stat="swell">
+      <span class="stat-icon"><span class="compass" id="swellCompass" style="--deg:0deg">↑</span></span>
+      <span class="stat-value" id="statSwell">–</span>
+      <span class="stat-label">Sväll</span>
+    </div>
+    <div class="stat-card glass" data-stat="jellyfish">
+      <span class="stat-icon">🪼</span>
+      <span class="stat-value" id="statJellyfish">–</span>
+      <span class="stat-label">Manetrisk</span>
+    </div>
+  </section>
+
+  <!-- TIMPROGNOS -->
+  <section class="hourly">
+    <h2>Kommande timmar</h2>
+    <div class="hourly-row" id="hourlyRow"></div>
+  </section>
+
+  <!-- PROGNOS -->
+  <section class="forecast">
+    <h2>Kommande dagar</h2>
+    <div class="forecast-row" id="forecastRow"></div>
+  </section>
+
+  <!-- PUSH-NOTISER -->
+  <section class="push-card glass" id="pushCard">
+    <div class="push-card-text">
+      <h2>Notis vid grön flagga</h2>
+      <p>Få en pushnotis på den här enheten när badläget blir grönt.</p>
+    </div>
+    <button class="push-btn" id="pushBtn">Aktivera notiser</button>
+  </section>
+
+  <!-- LA CASA DEL HEFNER -->
+  <div id="hefnerSection">
+    <section class="stores" id="storesSection">
+      <h2>Närmaste mataffärer</h2>
+      <div class="stores-row" id="storesRow"></div>
+      <p class="stores-note">Uträknat lokalt, känner av stora helgdagar (nyår, trettondag, 1 maj, jul). Klicka för att dubbelkolla på kartan.</p>
+    </section>
+
+    <section class="transport" id="trainSection">
+      <h2>Tåg till/från El Pinillo</h2>
+      <div class="train-row">
+        <div class="train-card glass">
+          <div class="train-dir">🚆 Málaga</div>
+          <div class="train-links">
+            <a href="https://www.google.com/maps/dir/?api=1&origin=El+Pinillo&origin_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&destination=M%C3%A1laga-Centro+Alameda&destination_place_id=ChIJGzt60pD3cg0RKO8CQsj8L2g&travelmode=transit" target="_blank" rel="noopener">Till</a>
+            <a href="https://www.google.com/maps/dir/?api=1&origin=M%C3%A1laga-Centro+Alameda&origin_place_id=ChIJGzt60pD3cg0RKO8CQsj8L2g&destination=El+Pinillo&destination_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&travelmode=transit" target="_blank" rel="noopener">Från</a>
+          </div>
+        </div>
+        <div class="train-card glass">
+          <div class="train-dir">🚆 Fuengirola</div>
+          <div class="train-links">
+            <a href="https://www.google.com/maps/dir/?api=1&origin=El+Pinillo&origin_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&destination=Fuengirola&destination_place_id=ChIJq9WzA0Dicg0ReMgLcKY8ZpQ&travelmode=transit" target="_blank" rel="noopener">Till</a>
+            <a href="https://www.google.com/maps/dir/?api=1&origin=Fuengirola&origin_place_id=ChIJq9WzA0Dicg0ReMgLcKY8ZpQ&destination=El+Pinillo&destination_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&travelmode=transit" target="_blank" rel="noopener">Från</a>
+          </div>
+        </div>
+        <div class="train-card glass">
+          <div class="train-dir">🚆 Plaza Mayor</div>
+          <div class="train-links">
+            <a href="https://www.google.com/maps/dir/?api=1&origin=El+Pinillo&origin_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&destination=Plaza+Mayor+M%C3%A1laga&travelmode=transit" target="_blank" rel="noopener">Till</a>
+            <a href="https://www.google.com/maps/dir/?api=1&origin=Plaza+Mayor+M%C3%A1laga&destination=El+Pinillo&destination_place_id=ChIJgVKDUn_8cg0RI8BJi_nGHuA&travelmode=transit" target="_blank" rel="noopener">Från</a>
+          </div>
+        </div>
+      </div>
+      <p class="stores-note">Öppnar Google Maps med riktiga, aktuella avgångstider.</p>
+    </section>
+  </div>
+
+  <!-- LA CASA DEL EHRBORG -->
+  <div id="ehrborgSection" style="display:none">
+    <section class="stores" id="ehrborgStoresSection">
+      <h2>Närmaste mataffärer</h2>
+      <div class="stores-row" id="ehrborgStoresRow"></div>
+      <p class="stores-note">Uträknat lokalt, känner av stora helgdagar (nyår, trettondag, 1 maj, jul). Klicka för att dubbelkolla på kartan.</p>
+    </section>
+
+    <section class="transport" id="ehrborgBusSection">
+      <h2>Buss L-5, hållplats C/ Tórtolas–Dalias</h2>
+      <div class="train-row train-row-single">
+        <div class="train-card glass">
+          <div class="train-dir">🚌 Mercado de Los Boliches</div>
+          <div class="train-links">
+            <a href="https://www.google.com/maps/dir/?api=1&origin=Calle+las+T%C3%B3rtolas+14+Fuengirola&destination=Mercado+Virgen+del+Carmen+Los+Boliches+Fuengirola&travelmode=transit" target="_blank" rel="noopener">Till</a>
+            <a href="https://www.google.com/maps/dir/?api=1&origin=Mercado+Virgen+del+Carmen+Los+Boliches+Fuengirola&destination=Calle+las+T%C3%B3rtolas+14+Fuengirola&travelmode=transit" target="_blank" rel="noopener">Från</a>
+            <a href="https://www.transportefuengirola.com/linea-5" target="_blank" rel="noopener">Tidtabell</a>
+          </div>
+        </div>
+      </div>
+      <p class="stores-note">L-5 går lokalt inom Fuengirola (Torreblanca–Los Boliches), hållplatsen ligger precis utanför huset. Sommar- och vintertider skiljer sig — se länken för aktuell tidtabell.</p>
+    </section>
+
+    <section class="transport" id="ehrborgTrainSection">
+      <h2>Tåg från Fuengirola station</h2>
+      <div class="train-row train-row-single">
+        <div class="train-card glass">
+          <div class="train-dir">🚆 Málaga (via Torremolinos)</div>
+          <div class="train-links">
+            <a href="https://www.google.com/maps/dir/?api=1&origin=Fuengirola&origin_place_id=ChIJq9WzA0Dicg0ReMgLcKY8ZpQ&destination=M%C3%A1laga-Centro+Alameda&destination_place_id=ChIJGzt60pD3cg0RKO8CQsj8L2g&travelmode=transit" target="_blank" rel="noopener">Till</a>
+            <a href="https://www.google.com/maps/dir/?api=1&origin=M%C3%A1laga-Centro+Alameda&origin_place_id=ChIJGzt60pD3cg0RKO8CQsj8L2g&destination=Fuengirola&destination_place_id=ChIJq9WzA0Dicg0ReMgLcKY8ZpQ&travelmode=transit" target="_blank" rel="noopener">Från</a>
+          </div>
+        </div>
+      </div>
+      <p class="stores-note">Fuengirola är sista stationen söderut på samma pendeltågslinje (C1) som går via Torremolinos till Málaga — ett och samma tåg. Öppnar Google Maps med riktiga, aktuella avgångstider. Fuengirola station ligger ~2 km från huset.</p>
+    </section>
+  </div>
+
+  <!-- VÄSTERÅS -->
+  <section class="home-card glass">
+    <div class="home-card-header">
+      <span class="home-icon">🇸🇪</span>
+      <h2>Hemma i Västerås</h2>
+    </div>
+    <div class="home-stats" id="homeStats">
+      <div class="home-stat">
+        <span class="stat-value" id="homeTemp">–</span>
+        <span class="stat-label">Lufttemp</span>
+        <span class="stat-feels" id="homeFeels"></span>
+        <span class="stat-feels" id="homeMax"></span>
+      </div>
+      <div class="home-stat">
+        <span class="stat-value" id="homeWind">–</span>
+        <span class="stat-label">Vind</span>
+      </div>
+      <div class="home-stat">
+        <span class="stat-value" id="homeCond">–</span>
+        <span class="stat-label">Väder</span>
+      </div>
+    </div>
+    <div class="home-hourly">
+      <h3>Kommande timmar</h3>
+      <div class="hourly-row" id="homeHourlyRow"></div>
+    </div>
+    <div class="home-hourly">
+      <h3>Kommande dagar</h3>
+      <div class="forecast-row" id="homeForecastRow"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <p>Data från <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> och <a href="https://oceanaria.es" target="_blank" rel="noopener">oceanaria.es</a>. Uppdateras automatiskt.</p>
+  <p class="made-by">Made by David Hefner</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

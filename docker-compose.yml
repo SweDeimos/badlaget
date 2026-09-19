@@ -1,0 +1,14 @@
+services:
+  badlaget:
+    build: .
+    container_name: badlaget
+    restart: always
+    environment:
+      - TZ=Europe/Stockholm
+      - SCRAPE_INTERVAL_SECONDS=600
+      # Web Push requires a contact address per the VAPID spec — change this.
+      - VAPID_CONTACT_EMAIL=mailto:change-me@example.com
+    volumes:
+      - ./data:/data
+    ports:
+      - "8080:8080"
