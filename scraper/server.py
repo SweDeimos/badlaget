@@ -39,12 +39,10 @@ def ensure_vapid_keys():
         return
     import base64
     from py_vapid import Vapid02
-    from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
     vapid = Vapid02()
-    # py-vapid 1.9.0 passes the curve class instead of an instance.
-    vapid.private_key = ec.generate_private_key(ec.SECP256R1())
+    vapid.generate_keys()
     vapid.save_key(VAPID_PRIVATE_KEY_PATH)
 
     # Browsers want the raw uncompressed EC point (65 bytes), base64url,
